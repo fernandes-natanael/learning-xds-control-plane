@@ -1,0 +1,25 @@
+[
+    {
+        "type": "listener",
+        "addr": "127.0.0.1",
+        "port": 8080,
+        "name": "http",
+        "route_config": "backends"
+    },
+    {
+        "type": "service",
+        "name": "example",
+        "backend": {
+            "addr": "127.0.0.1",
+            "port": 8050
+        },
+        "routes": [
+            {
+                "match": { "prefix": "/"}
+            }
+        ],
+        "domains": [
+            "foo.bar.tld"
+        ]
+    }
+]
