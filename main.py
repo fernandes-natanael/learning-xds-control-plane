@@ -35,10 +35,6 @@ def cluster(name: str, addr: str, port:int):
     },
 
 
-def process_route(service):
-    pass
-
-
 def get_route_config(services): 
     virtual_hosts = []
     for service in services:
@@ -134,8 +130,6 @@ async def clusters(req: Request, resource_type: str, host=Header()):
             "resources": cluster_resources
         }
     elif resource_type == 'listeners':
-        print("listener_resource")
-        print(listener_resource)
         return {
             "version_info": "0",
             "resources": listener_resource
