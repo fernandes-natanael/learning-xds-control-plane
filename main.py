@@ -1,9 +1,12 @@
 import json
-
+import threading
+import time
 import uvicorn
 from fastapi import FastAPI, Header, Request, Response
 
 app = FastAPI()
+DATA = {}
+VERSION = 0
 
 
 def cluster(name: str, addr: str, port:int):
@@ -103,10 +106,24 @@ def get_listener(name: str, addr: str, port: int, route_config_name: str, contro
     }
 
 
+
+# Just to learning propose
 def fake_fetch_external_data():
     with open("data.json") as f:
         data = json.load(f)
         return data
+
+
+# Just to learning propose
+def fetch_loop():
+    global DATA, VERSION
+    while True:
+        new_data = fake_fetch_external_data()
+        if new_data != DATA:
+            print("New Data")
+            DATA = new_data
+            VERSION += 1
+        time.sleep(5)
 
 
 @app.get("/greeting")
@@ -114,34 +131,31 @@ def greet(name: str = "World"):
     return f"Hello {name}"
 
 @app.post("/v3/discovery:{resource_type}")
-async def clusters(req: Request, resource_type: str, host=Header()):
-    fake_data = fake_fetch_external_data()
+async def resources(req: Request, resource_type: str, host=Header()):
+    global VERSION
+    req_json = await req.json()
+    client_version = req_json.get("version_info", "unset")
 
-    cluster_resources = get_clusters(fake_data)
-    route_config_resources = get_route_config(fake_data)
-    listener_resource = [
-        get_listener(resource["name"], resource["addr"], resource["port"], resource["route_config"], host) for resource in fake_data if resource["type"] != "service"
+    resources_mapping = {
+        "clusters": get_clusters(DATA),
+        "listeners": [
+            get_listener(resource["name"], resource["addr"], resource["port"], resource["route_config"], host) 
+            for resource in DATA 
+            if resource["type"] != "service"
+        ],
+        "routes": get_route_config(DATA)
+    }
 
-    ]
-
-    if resource_type == 'clusters':
-        return {
-            "version_info": "0",
-            "resources": cluster_resources
-        }
-    elif resource_type == 'listeners':
-        return {
-            "version_info": "0",
-            "resources": listener_resource
-        }
-    elif resource_type == 'routes':
-        print(route_config_resources)
-        return {
-            "version_info": "0",
-            "resources": route_config_resources
-        }
-    else: 
+    if not resource_type in resources_mapping:
         return Response("Unsuported resource type", media_type="text/plain", status_code=400)
+    
+    
+    if str(VERSION) == client_version:
+        return Response("", status_code=304) # nothing changed
+    
+    actual_resources = resources_mapping[resource_type]
+    return { "version_info": str(VERSION), "resources": actual_resources}
 
 if __name__ == "__main__":
+    fetcher = threading.Thread(target=fetch_loop).start()
     uvicorn.run(app, port= 8050)
